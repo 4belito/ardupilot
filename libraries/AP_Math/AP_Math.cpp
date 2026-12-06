@@ -332,10 +332,20 @@ template double constrain_value<double>(const double amt, const double low, cons
 /*
   simple 16 bit random number generator
  */
+static uint32_t m_z = 1234;
+static uint32_t m_w = 76542;
+
+/*
+  restart get_random16() from a seed (SITL --seed); zero halves are avoided
+ */
+void set_random16_seed(uint32_t seed)
+{
+    m_z = 1234 + (seed & 0xFFFFu);
+    m_w = 76542 + (seed >> 16);
+}
+
 uint16_t get_random16(void)
 {
-    static uint32_t m_z = 1234;
-    static uint32_t m_w = 76542;
     m_z = 36969 * (m_z & 0xFFFFu) + (m_z >> 16);
     m_w = 18000 * (m_w & 0xFFFFu) + (m_w >> 16);
     return ((m_z << 16) + m_w) & 0xFFFF;

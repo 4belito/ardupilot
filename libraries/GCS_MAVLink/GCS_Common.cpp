@@ -112,6 +112,10 @@ extern AP_IOMCU iomcu;
 
 #include <ctype.h>
 
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+#include <SITL/SIM_ActiveSerials.h>
+#endif
+
 extern const AP_HAL::HAL& hal;
 
 struct GCS_MAVLINK::LastRadioStatus GCS_MAVLINK::last_radio_status;
@@ -158,6 +162,15 @@ bool GCS_MAVLINK::init(uint8_t instance)
     if (uartstate->option_enabled(AP_HAL::UARTDriver::OPTION_MAVLINK_NO_FORWARD)) {
         set_channel_private(chan);
     }
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+    // --active-serial: count this port active from boot, as if it had
+    // received a packet, so it gets the broadcasts sent to active channels
+    const int8_t portnum = AP::serialmanager().find_portnum(AP_SerialManager::SerialProtocol_MAVLink, instance);
+    if (SITL::ActiveSerials::contains(portnum)) {
+        mavlink_active |= (1U<<(chan-MAVLINK_COMM_0));
+    }
+#endif
 
     /*
       Now try to cope with SiK radios that may be stuck in bootloader

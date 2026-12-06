@@ -22,6 +22,7 @@
 #include <SITL/SIM_MotorBoat.h>
 #include <SITL/SIM_CRRCSim.h>
 #include <SITL/SIM_Gazebo.h>
+#include <SITL/SIM_ActiveSerials.h>
 #include <SITL/SIM_last_letter.h>
 #include <SITL/SIM_JSBSim.h>
 #include <SITL/SIM_Tracker.h>
@@ -83,6 +84,9 @@ void SITL_State::_usage(void)
            "\t--wipe|-w                wipe eeprom\n"
            "\t--unhide-groups|-u       parameter enumeration ignores AP_PARAM_FLAG_ENABLE\n"
            "\t--speedup|-s SPEEDUP     set simulation speedup\n"
+           "\t--clock-gate HOST:PORT:PID hold sim time at an external conductor's grants\n"
+           "\t--seed N                 seed SITL's random noise generators\n"
+           "\t--active-serial N        treat SERIALn as an active MAVLink link from boot\n"
            "\t--rate|-r RATE           set SITL framerate\n"
            "\t--console|-C             use console instead of TCP ports\n"
            "\t--instance|-I N          set instance of SITL (adds 10*instance to all port numbers)\n"
@@ -210,6 +214,7 @@ void SITL_State::_parse_command_line(int argc, char * const argv[])
 {
     int opt;
     float speedup = 1.0f;
+    const char *clock_gate_spec = nullptr;
     float sim_rate_hz = 0;
     _instance = 0;
     // default to CMAC
@@ -279,6 +284,9 @@ void SITL_State::_parse_command_line(int argc, char * const argv[])
         CMDLINE_START_TIME,
         CMDLINE_SYSID,
         CMDLINE_SLAVE,
+        CMDLINE_CLOCK_GATE,
+        CMDLINE_SEED,
+        CMDLINE_ACTIVE_SERIAL,
 #if STORAGE_USE_FLASH
         CMDLINE_SET_STORAGE_FLASH_ENABLED,
 #endif
@@ -339,6 +347,9 @@ void SITL_State::_parse_command_line(int argc, char * const argv[])
         {"start-time",      true,   0, CMDLINE_START_TIME},
         {"sysid",           true,   0, CMDLINE_SYSID},
         {"slave",           true,   0, CMDLINE_SLAVE},
+        {"clock-gate",      true,   0, CMDLINE_CLOCK_GATE},
+        {"seed",            true,   0, CMDLINE_SEED},
+        {"active-serial",   true,   0, CMDLINE_ACTIVE_SERIAL},
 #if STORAGE_USE_FLASH
         {"set-storage-flash-enabled", true,   0, CMDLINE_SET_STORAGE_FLASH_ENABLED},
 #endif
@@ -539,6 +550,22 @@ void SITL_State::_parse_command_line(int argc, char * const argv[])
         case 'h':
             _usage();
             exit(0);
+        case CMDLINE_CLOCK_GATE:
+            clock_gate_spec = gopt.optarg;
+            break;
+        case CMDLINE_SEED: {
+            const uint32_t seed = uint32_t(strtoul(gopt.optarg, nullptr, 10));
+            srandom(seed);
+            set_random16_seed(seed);
+            printf("Random seed %u\n", unsigned(seed));
+            break;
+        }
+        case CMDLINE_ACTIVE_SERIAL:
+            if (!SITL::ActiveSerials::add(atoi(gopt.optarg))) {
+                fprintf(stderr, "Bad --active-serial %s\n", gopt.optarg);
+                exit(1);
+            }
+            break;
         case CMDLINE_SLAVE: {
 #if HAL_SIM_JSON_MASTER_ENABLED
             const int32_t slaves = atoi(gopt.optarg);
@@ -585,6 +612,9 @@ void SITL_State::_parse_command_line(int argc, char * const argv[])
             }
             sitl_model->set_interface_ports(simulator_address, simulator_port_in, simulator_port_out);
             sitl_model->set_speedup(speedup);
+            if (clock_gate_spec != nullptr && !sitl_model->set_clock_gate(clock_gate_spec)) {
+                exit(1);
+            }
             sitl_model->set_instance(_instance);
             sitl_model->set_autotest_dir(autotest_dir);
             sitl_model->set_config(config);

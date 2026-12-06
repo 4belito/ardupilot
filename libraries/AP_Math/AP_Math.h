@@ -329,6 +329,9 @@ float throttle_curve(float thr_mid, float alpha, float thr_in);
 /* simple 16 bit random number generator */
 uint16_t get_random16(void);
 
+// restart get_random16() from a seed
+void set_random16_seed(uint32_t seed);
+
 // generate a random float between -1 and 1, for use in SITL
 float rand_float(void);
 

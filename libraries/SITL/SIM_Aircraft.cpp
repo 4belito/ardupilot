@@ -254,7 +254,10 @@ void Aircraft::time_advance()
         time_now_us += frame_time_us;
     }
     last_time_us = time_now_us;
-    if (use_time_sync) {
+    if (clock_gate.enabled()) {
+        // an external conductor owns time; it also paces to the wall clock
+        clock_gate.wait(time_now_us);
+    } else if (use_time_sync) {
         sync_frame_time();
     }
 }

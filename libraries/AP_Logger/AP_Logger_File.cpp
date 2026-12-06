@@ -32,6 +32,9 @@
 #include <AP_Math/AP_Math.h>
 #include <GCS_MAVLink/GCS.h>
 #include <stdio.h>
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+#include <SITL/SIM_ClockGate.h>
+#endif
 
 
 extern const AP_HAL::HAL& hal;
@@ -731,6 +734,15 @@ void AP_Logger_File::PrepForArming_start_logging()
     if (logging_started()) {
         return;
     }
+
+#if CONFIG_HAL_BOARD == HAL_BOARD_SITL
+    if (SITL::ClockGate::any_active()) {
+        // Under an external clock, waiting below for the io thread would
+        // take as many sim ms as the io thread takes wall time: open here.
+        start_new_log();
+        return;
+    }
+#endif
 
     uint32_t start_ms = AP_HAL::millis();
     const uint32_t open_limit_ms = 1000;

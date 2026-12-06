@@ -43,6 +43,7 @@
 #include "SIM_GPIO_LED_2.h"
 #include "SIM_GPIO_LED_3.h"
 #include "SIM_GPIO_LED_RGB.h"
+#include "SIM_ClockGate.h"
 
 #define MAX_SIM_INSTANCES 16
 
@@ -62,6 +63,9 @@ public:
       set simulation speedup
      */
     void set_speedup(float speedup);
+
+    // hold sim time at an external conductor's grants ("HOST:PORT:PID")
+    bool set_clock_gate(const char *spec) { return clock_gate.configure(spec); }
     float get_speedup() const { return target_speedup; }
 
     /*
@@ -364,6 +368,7 @@ protected:
 private:
     uint64_t last_time_us;
     uint32_t frame_counter;
+    ClockGate clock_gate;
     uint32_t last_ground_contact_ms;
 #if defined(__CYGWIN__) || defined(__CYGWIN64__)
     const uint32_t min_sleep_time{20000};
