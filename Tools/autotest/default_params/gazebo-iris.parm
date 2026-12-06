@@ -3,8 +3,9 @@ FRAME_CLASS	1
 FRAME_TYPE	1
 # IRLOCK FEATURE
 RC8_OPTION 39
-PLND_ENABLED    1
-PLND_TYPE       3
+# Precision landing (PLND_ENABLED 1, PLND_TYPE 3) removed: no world has an IR
+# beacon, so every LAND hit the PrecLand failsafe and hovered 7 s before
+# descending, unlike the headless copter-iris.
 # SONAR FOR IRLOCK
 SIM_SONAR_SCALE 10
 RNGFND1_TYPE 1

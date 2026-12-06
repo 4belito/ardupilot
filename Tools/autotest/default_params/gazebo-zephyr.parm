@@ -62,6 +62,22 @@ SERVO3_MIN 1000
 SERVO3_TRIM 1000
 SERVO3_MAX 2000
 
+# RC calibration (1000-2000, throttle trim at 1000), as models/plane.parm sets
+# it. Without it RC1-4 keep the firmware defaults 1100/1900/1500, which QGC
+# reads as an uncalibrated radio.
+RC1_MIN         1000
+RC1_MAX         2000
+RC1_TRIM        1500
+RC2_MIN         1000
+RC2_MAX         2000
+RC2_TRIM        1500
+RC3_MIN         1000
+RC3_MAX         2000
+RC3_TRIM        1000
+RC4_MIN         1000
+RC4_MAX         2000
+RC4_TRIM        1500
+
 # Prevent the motor from spinning at idle when armed
 THR_MIN 0
 # Ensure throttle is suppressed on the ground

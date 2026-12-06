@@ -421,12 +421,12 @@ class VehicleInfo:
                         "default_params_filename": "default_params/plane-tailsitter.parm",
                     },
                     "plane-zephyr": {
-                        "model": "plane-zephyr-elevon",
+                        # headless twin of gazebo-zephyr: the Gazebo model's
+                        # LiftDrag surfaces and plugin controls, flown by
+                        # SIM_LiftDragPlane, with the same parameters
+                        "model": "liftdrag:@ROMFS/models/zephyr.json",
                         "waf_target": "bin/arduplane",
-                        "default_params_filename": [
-                            "models/plane.parm",
-                            "default_params/plane-zephyr.parm",
-                        ],
+                        "default_params_filename": "default_params/gazebo-zephyr.parm",
                     },
                     "plane-jet": {
                         "waf_target": "bin/arduplane",
