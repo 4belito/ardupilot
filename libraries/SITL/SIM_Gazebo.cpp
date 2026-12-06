@@ -28,6 +28,7 @@ namespace SITL {
 Gazebo::Gazebo(const char *frame_str) :
     Aircraft(frame_str),
     last_timestamp(0),
+    frame_count(0),
     socket_sitl{true}
 {
     fprintf(stdout, "Starting SITL Gazebo\n");
@@ -67,7 +68,10 @@ void Gazebo::send_servos(const struct sitl_input &input)
     {
       pkt.motor_speed[i] = (input.servos[i]-1000) / 1000.0f;
     }
-    socket_sitl.sendto(&pkt, sizeof(pkt), _gazebo_address, _gazebo_port);
+    pkt.frame_count = frame_count;
+    // free runs keep the original 64-byte packet
+    const size_t len = ClockGate::any_active() ? sizeof(pkt) : sizeof(pkt.motor_speed);
+    socket_sitl.sendto(&pkt, len, _gazebo_address, _gazebo_port);
 }
 
 /*
@@ -84,10 +88,23 @@ void Gazebo::recv_fdm(const struct sitl_input &input)
      */
     while (socket_sitl.recv(&pkt, sizeof(pkt), 100) != sizeof(pkt)) {
         send_servos(input);
-        // Reset the timestamp after a long disconnection, also catch gazebo reset
-        if (get_wall_time_us() > last_wall_time_us + GAZEBO_TIMEOUT_US) {
+        // Reset the timestamp after a long disconnection, also catch gazebo reset.
+        // Not under a clock gate: there a long wait is normal (Gazebo waits on
+        // other gated SITLs), last_wall_time_us is never refreshed, and a reset
+        // would make the next deltat jump by the whole world time.
+        if (!ClockGate::any_active() &&
+            get_wall_time_us() > last_wall_time_us + GAZEBO_TIMEOUT_US) {
             last_timestamp = 0;
         }
+    }
+
+    if (ClockGate::any_active() && !gated_origin_set) {
+        // Under a clock gate SITL time starts at 0, like the conductor's, not
+        // at the world's own sim time (a saved world may start at any
+        // <sim_time>). Every gated SITL sees the same first timestamp, since
+        // the lockstep plugin holds the world until each one has sent.
+        last_timestamp = pkt.timestamp;
+        gated_origin_set = true;
     }
 
     const double deltat = pkt.timestamp - last_timestamp;  // in seconds
@@ -158,6 +175,23 @@ void Gazebo::drain_sockets()
  */
 void Gazebo::update(const struct sitl_input &input)
 {
+    if (was_gated && !ClockGate::any_active()) {
+        // The conductor let this SITL go (it left the run): release the
+        // lockstep plugin, so the shared world stops waiting for it. The
+        // plugin then holds this vehicle's motors at zero for good.
+        was_gated = false;
+        released = true;
+        servo_packet pkt {};
+        pkt.frame_count = RELEASE_FRAME;
+        socket_sitl.sendto(&pkt, sizeof(pkt), _gazebo_address, _gazebo_port);
+        ::printf("SITL Gazebo: left the clock, lockstep plugin released\n");
+    }
+    if (released) {
+        time_advance();  // the plugin no longer answers: idle, on wall time
+        return;
+    }
+    was_gated = ClockGate::any_active();
+    frame_count++;
     send_servos(input);
     recv_fdm(input);
     update_position();

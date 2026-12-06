@@ -56,6 +56,10 @@ private:
     struct servo_packet {
       // size matches sitl_input upstream
       float motor_speed[16];
+      // Under a clock gate only (sent as 68 bytes instead of 64): which
+      // update this command belongs to, so a lockstep plugin can drop a late
+      // resend instead of applying it to the next physics step.
+      uint32_t frame_count;
     };
 
     /*
@@ -75,6 +79,12 @@ private:
     void drain_sockets();
 
     double last_timestamp;
+    uint32_t frame_count;  // updates sent so far (resends keep the count)
+    bool gated_origin_set = false;  // first FDM under a gate taken as time 0
+    bool was_gated = false;  // gated at the last update
+    bool released = false;   // sent RELEASE_FRAME: the plugin ignores us now
+    // frame_count of the packet that releases a lockstep plugin for good
+    static constexpr uint32_t RELEASE_FRAME = 0xFFFFFFFF;
 
     SocketAPM_native socket_sitl;
     const char *_gazebo_address = "127.0.0.1";
